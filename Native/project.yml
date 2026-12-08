@@ -1,0 +1,49 @@
+name: 5etoolsNative
+options:
+  bundleIdPrefix: com.sausagerolls
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: J4UJD4Z33J
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  5etoolsNative:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Sources
+      - Assets.xcassets
+      - path: ../Shared/ContentUpdater.swift
+      - path: ../Shared/GitHub.swift
+      - path: ../Shared/ImageLibrary.swift
+      - path: ../Shared/SourceSettings.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sausagerolls.fivetools-native
+        PRODUCT_NAME: 5eTools
+        INFOPLIST_KEY_CFBundleDisplayName: 5eTools
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+    preBuildScripts:
+      - name: Bundle 5etools data
+        basedOnDependencyAnalysis: false
+        script: |
+          SRC="${PROJECT_DIR}/../5etools-src/data"
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/data"
+          mkdir -p "$DEST"
+          rsync -a --delete --exclude 'foundry*' "$SRC/" "$DEST/"
+          /usr/bin/python3 -I "${PROJECT_DIR}/../Shared/make-manifest.py" "${PROJECT_DIR}/../5etools-src" \
+            "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/content-manifest.json" data/
