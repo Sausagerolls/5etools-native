@@ -59,6 +59,21 @@ final class ContentUpdater: ObservableObject {
 
     var isUsingDownloads: Bool { FileManager.default.fileExists(atPath: Self.manifestURL.path) }
 
+    /// False until content exists: a code-only build (BUNDLE_DATA=NO) has none until its first download.
+    var hasContent: Bool {
+        if Self.bundleHasContent { return true }
+        // Code-only build: content counts only once the files themselves have been downloaded.
+        return !(manifest?.files.isEmpty ?? true)
+            && FileManager.default.fileExists(atPath: Self.overrideRoot.appendingPathComponent("data/spells/index.json").path)
+    }
+
+    /// Whether the app was built with a copy of the content inside it.
+    nonisolated static var bundleHasContent: Bool {
+        guard let url = Bundle.main.url(forResource: "content-manifest", withExtension: "json"),
+              let d = try? Data(contentsOf: url), let m = try? JSONDecoder().decode(Manifest.self, from: d) else { return false }
+        return !m.files.isEmpty
+    }
+
     private static func loadManifest() -> Manifest? {
         for url in [manifestURL, Bundle.main.url(forResource: "content-manifest", withExtension: "json")].compactMap({ $0 }) {
             if let d = try? Data(contentsOf: url), let m = try? JSONDecoder().decode(Manifest.self, from: d) { return m }
@@ -68,6 +83,7 @@ final class ContentUpdater: ObservableObject {
 
     /// Called at launch. Checks at most once a day and stays quiet when offline.
     func autoUpdateIfDue() async {
+        if !hasContent { await update(); return }
         guard autoUpdate, Date().timeIntervalSince1970 - lastCheckTime > 24 * 3600 else { return }
         await update(quiet: true)
     }
@@ -83,8 +99,14 @@ final class ContentUpdater: ObservableObject {
             let branch = try await Sources.branch(for: repo)
             let (commit, date) = try await GitHub.latestCommit(repo, branch)
             lastCheckTime = Date().timeIntervalSince1970
-            guard let current = manifest else { throw GitHub.Failure.message("The app has no content manifest.") }
-            if commit == current.commit {
+            guard var current = manifest else { throw GitHub.Failure.message("The app has no content manifest.") }
+            if !Self.bundleHasContent {
+                // Nothing is built in, so only files that were actually downloaded count as present.
+                current.files = current.files.filter {
+                    FileManager.default.fileExists(atPath: Self.overrideRoot.appendingPathComponent($0.key).path)
+                }
+            }
+            if commit == current.commit && hasContent {
                 status = "Up to date."
                 return
             }
@@ -180,7 +202,7 @@ struct ContentUpdateSettings: View {
             .disabled(updater.isWorking)
             if let p = updater.progress { ProgressView(value: p) }
             if !updater.status.isEmpty { Text(updater.status).font(.footnote).foregroundStyle(.secondary) }
-            if updater.isUsingDownloads {
+            if updater.isUsingDownloads && ContentUpdater.bundleHasContent {
                 Button("Reset to built-in content", role: .destructive) { updater.resetToBundled() }
                     .disabled(updater.isWorking)
             }

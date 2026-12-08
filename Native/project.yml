@@ -43,7 +43,14 @@ targets:
         script: |
           SRC="${PROJECT_DIR}/../5etools-src/data"
           DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/data"
+          MANIFEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/content-manifest.json"
+          # BUNDLE_DATA=NO builds a code-only app (for public releases): it downloads the data on first launch.
+          if [ "${BUNDLE_DATA}" = "NO" ]; then
+            rm -rf "$DEST"
+            echo '{"commit":"none","date":"","files":{}}' > "$MANIFEST"
+            exit 0
+          fi
           mkdir -p "$DEST"
           rsync -a --delete --exclude 'foundry*' "$SRC/" "$DEST/"
           /usr/bin/python3 -I "${PROJECT_DIR}/../Shared/make-manifest.py" "${PROJECT_DIR}/../5etools-src" \
-            "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/content-manifest.json" data/
+            "$MANIFEST" data/

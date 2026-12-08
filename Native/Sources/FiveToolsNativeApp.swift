@@ -16,7 +16,9 @@ struct FiveToolsNativeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if updater.hasContent { RootView() } else { FirstRunView() }
+            }
                 .environmentObject(spells)
                 .environmentObject(entities)
                 .environmentObject(monsters)
@@ -139,5 +141,38 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
+    }
+}
+
+/// Shown by a code-only build until the 5etools data has been downloaded.
+struct FirstRunView: View {
+    @ObservedObject private var updater = ContentUpdater.shared
+    @State private var showSettings = false
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "books.vertical").font(.system(size: 56)).foregroundStyle(.tint)
+            Text("Download the 5etools data").font(.title.bold())
+            Text("This copy of the app has no game content built in. It downloads the 5etools data (about 120 MB) from github.com/\(ContentUpdater.repo) once; after that everything works offline.")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 460)
+            if updater.isWorking {
+                if let p = updater.progress { ProgressView(value: p).frame(maxWidth: 320) } else { ProgressView() }
+            } else {
+                Button("Download") { Task { await updater.update() } }.buttonStyle(.borderedProminent).controlSize(.large)
+            }
+            if !updater.status.isEmpty { Text(updater.status).font(.footnote).foregroundStyle(.secondary) }
+            Button("Use a different mirror…") { showSettings = true }.buttonStyle(.borderless).font(.footnote)
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                Form { SourceSettings() }.formStyle(.grouped).navigationTitle("Sources")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } }
+            }
+            #if os(macOS)
+            .frame(width: 520, height: 520)
+            #endif
+        }
     }
 }
